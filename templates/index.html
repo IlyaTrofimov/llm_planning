@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adaptive LLM Planning with Uncertainty</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px 0;
+            margin-bottom: 30px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+        header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .card h2 {
+            margin-bottom: 20px;
+            color: #667eea;
+            font-size: 1.4em;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 1em;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+        input[type="number"],
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        .error {
+            background: #fee;
+            border: 2px solid #fcc;
+            color: #c33;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        .summary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .summary .big-number {
+            font-size: 3em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        .results-table th {
+            background: #667eea;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+        .results-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e0e0e0;
+            vertical-align: top;
+        }
+        .results-table tr:hover {
+            background: #f8f9fa;
+        }
+        .answer {
+            font-weight: bold;
+            color: #333;
+        }
+        .prediction {
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+        .prediction-high {
+            color: #28a745;
+        }
+        .prediction-medium {
+            color: #ffc107;
+        }
+        .prediction-low {
+            color: #dc3545;
+        }
+        .sample-text {
+            font-size: 0.9em;
+            color: #666;
+            max-height: 150px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 1.2em;
+            color: #667eea;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🧮 Adaptive LLM Planning with Uncertainty</h1>
+            <p>Reasoning chain verification via QK-scores</p>
+        </header>
+
+        {% if error %}
+        <div class="error">
+            <strong>Error:</strong> {{ error }}
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <h2>Enter a Problem</h2>
+            <form method="POST" id="problemForm">
+                <div class="form-group">
+                    <label for="problem">Problem Statement:</label>
+                    <textarea id="problem" name="problem" rows="4" placeholder="e.g., Find the remainder when 1*2 + 2*3 + ... + 99*100 is divided by 1000." required>{{ problem if problem else 'Find the remainder when the sum 1*2 + 2*3 + 3*4 + ... + 99*100 is divided by 1000.' }}</textarea>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="num_samples">Number of Samples:</label>
+                        <input type="number" id="num_samples" name="num_samples" value="{{ num_samples if num_samples else 8 }}" min="1" max="20">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="max_tokens">Max Tokens:</label>
+                        <input type="number" id="max_tokens" name="max_tokens" value="{{ max_tokens if max_tokens else 2048 }}" min="100" max="8192">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="temperature">Temperature:</label>
+                        <input type="text" id="temperature" name="temperature" value="{{ temperature if temperature else 0.8 }}" step="0.1" min="0" max="2">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="top_p">Top-p:</label>
+                        <input type="text" id="top_p" name="top_p" value="{{ top_p if top_p else 0.95 }}" step="0.05" min="0" max="1">
+                    </div>
+                </div>
+                
+                <button type="submit">Generate & Predict</button>
+            </form>
+        </div>
+
+        {% if results %}
+        <div class="summary">
+            <div>Best Answer (Max Probability)</div>
+            <div class="big-number">{{ best_answer }}</div>
+            <div>Probability: {{ "%.4f"|format(best_probability) }} &nbsp;|&nbsp; {{ num_samples }} samples generated</div>
+        </div>
+
+        <div class="card">
+            <h2>Results</h2>
+            <table class="results-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Answer</th>
+                        <th>Correctness</th>
+                        <th>Generation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for result in results %}
+                    <tr>
+                        <td>{{ result.index }}</td>
+                        <td class="answer">{{ result.answer }}</td>
+                        <td class="prediction {% if result.prediction > 0.7 %}prediction-high{% elif result.prediction > 0.4 %}prediction-medium{% else %}prediction-low{% endif %}">
+                            {{ "%.4f"|format(result.prediction) }}
+                        </td>
+                        <td>
+                            <div class="sample-text">{{ result.text }}</div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        document.getElementById('problemForm').addEventListener('submit', function() {
+            const button = this.querySelector('button[type="submit"]');
+            button.textContent = 'Generating...';
+            button.disabled = true;
+        });
+    </script>
+</body>
+</html>
