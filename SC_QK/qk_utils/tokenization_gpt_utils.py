@@ -61,7 +61,7 @@ def special_tokenize(
         return_tensors="pt",
         return_offsets_mapping=True,
         add_special_tokens=False,
-        max_length=27000,
+        max_length=8192,
         truncation=True,
     )
 

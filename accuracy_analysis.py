@@ -45,7 +45,7 @@ MODELS_CONFIG = {
     'openai-gpt-oss-20b': (24, 64)
 }
 
-BASE_PATH = '/workspace/reasoning_clean/SC_QK'
+BASE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'SC_QK')
 
 
 # ============================================================================

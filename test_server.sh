@@ -1,7 +1,7 @@
 #!/bin/bash
 # Test script for the web server
 
-#cd /workspace/reasoning_docker_final
+cd "$(dirname "$0")"
 
 CUDA_VISIBLE_DEVICES=3 python3 server.py \
     --model Qwen/Qwen3-8B \

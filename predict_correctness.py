@@ -80,10 +80,11 @@ def generate_samples(
     temperature: float = 0.8,
     top_p: float = 0.95,
     device: str = "cuda",
+    skip_special_tokens: bool = True,
 ) -> List[str]:
     """Generate N samples from the model."""
     inputs = tokenizer(prompt, return_tensors="pt").to(device)
-    
+
     outputs = model.generate(
         **inputs,
         max_new_tokens=max_tokens,
@@ -99,7 +100,7 @@ def generate_samples(
     samples = []
     for output in outputs:
         generated_tokens = output[input_len:]
-        text = tokenizer.decode(generated_tokens, skip_special_tokens=True)
+        text = tokenizer.decode(generated_tokens, skip_special_tokens=skip_special_tokens)
         samples.append(text)
     
     return samples
@@ -115,6 +116,8 @@ def main():
     parser.add_argument("--temperature", type=float, default=0.8, help="Sampling temperature")
     parser.add_argument("--top-p", type=float, default=0.95, help="Top-p sampling")
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument("--skip-special-tokens", type=lambda x: x.lower() in ("true", "1", "yes"),
+                        default=True, help="Strip special tokens from decoded output (default: true)")
     args = parser.parse_args()
     
     device = torch.device(args.device)
@@ -176,6 +179,7 @@ def main():
         temperature=args.temperature,
         top_p=args.top_p,
         device=str(device),
+        skip_special_tokens=args.skip_special_tokens,
     )
     
     # Parse answers

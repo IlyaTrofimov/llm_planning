@@ -38,6 +38,9 @@ classifier = None
 scaler = None
 qk_config = None
 device = None
+model_name = None
+skip_special_tokens = True
+api_key = None
 
 SYSTEM_PROMPT = (
     "You are an expert competition mathematician. "
@@ -45,6 +48,22 @@ SYSTEM_PROMPT = (
     "Then output only the final result as \\boxed{{}}. "
     "Do not include any other text."
 )
+
+
+@app.before_request
+def check_api_key():
+    if api_key is None:
+        return
+    if not request.path.startswith("/v1/"):
+        return
+    auth = request.headers.get("Authorization", "")
+    if not auth.startswith("Bearer ") or auth[7:] != api_key:
+        return jsonify({
+            "error": {
+                "message": "Invalid or missing API key. Provide it via the Authorization: Bearer <key> header.",
+                "type": "authentication_error",
+            }
+        }), 401
 
 
 def extract_boxed(text: str):
@@ -78,10 +97,14 @@ def build_prompt(problem: str):
     )
 
 
-def generate_samples(prompt, num_samples, max_tokens, temperature, top_p):
+def generate_samples(prompt, num_samples, max_tokens, temperature, top_p,
+                     skip_special_tokens=None):
     """Generate N samples from the model."""
+    if skip_special_tokens is None:
+        skip_special_tokens = globals()['skip_special_tokens']
+
     inputs = tokenizer(prompt, return_tensors="pt").to(device)
-    
+
     outputs = model.generate(
         **inputs,
         max_new_tokens=max_tokens,
@@ -91,14 +114,14 @@ def generate_samples(prompt, num_samples, max_tokens, temperature, top_p):
         num_return_sequences=num_samples,
         pad_token_id=tokenizer.eos_token_id,
     )
-    
+
     input_len = inputs["input_ids"].shape[1]
     samples = []
     for output in outputs:
         generated_tokens = output[input_len:]
-        text = tokenizer.decode(generated_tokens, skip_special_tokens=True)
+        text = tokenizer.decode(generated_tokens, skip_special_tokens=skip_special_tokens)
         samples.append(text)
-    
+
     return samples
 
 
@@ -220,36 +243,145 @@ def index():
                                  num_samples=num_samples)
         
         except Exception as e:
-            return render_template('index.html', error=f"Error: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            return render_template('index.html',
+                                 error=f"Error: {str(e)}",
+                                 problem=problem,
+                                 num_samples=num_samples,
+                                 max_tokens=max_tokens,
+                                 temperature=temperature,
+                                 top_p=top_p)
     
     return render_template('index.html')
 
 
-def load_model_and_classifier(model_name, classifier_path, device_str):
+@app.route('/v1/models', methods=['GET'])
+def list_models():
+    return jsonify({
+        "object": "list",
+        "data": [
+            {
+                "id": model_name,
+                "object": "model",
+                "created": 0,
+                "owned_by": "local",
+            }
+        ]
+    })
+
+
+@app.route('/v1/chat/completions', methods=['POST'])
+def chat_completions():
+    """OpenAI-compatible chat completions endpoint.
+
+    Generates multiple reasoning samples, scores them with the QK classifier,
+    and returns only the single best answer.
+    """
+    import time
+    import uuid
+
+    data = request.get_json(force=True)
+    if data is None:
+        return jsonify({"error": {"message": "Invalid JSON body", "type": "invalid_request_error"}}), 400
+
+    messages = data.get("messages", [])
+    if not messages:
+        return jsonify({"error": {"message": "'messages' is required", "type": "invalid_request_error"}}), 400
+
+    # Extract the user problem from the last user message
+    problem = None
+    for msg in reversed(messages):
+        if msg.get("role") == "user":
+            problem = msg.get("content", "")
+            break
+    if not problem:
+        return jsonify({"error": {"message": "No user message found", "type": "invalid_request_error"}}), 400
+
+    # Sampling parameters — 'n' controls how many internal samples to draw
+    num_samples = int(data.get("n", 8))
+    max_tokens = int(data.get("max_tokens", data.get("max_completion_tokens", 2048)))
+    temperature = float(data.get("temperature", 0.8))
+    top_p = float(data.get("top_p", 0.95))
+    req_skip_special = data.get("skip_special_tokens", None)
+
+    try:
+        prompt = build_prompt(problem)
+        samples = generate_samples(prompt, num_samples, max_tokens, temperature, top_p,
+                                   skip_special_tokens=req_skip_special)
+        answers, features_list = compute_features(problem, samples)
+
+        X = np.vstack(features_list)
+        X_scaled = scaler.transform(X)
+        predictions = classifier.predict_proba(X_scaled)[:, 1]
+
+        best_idx = int(np.argmax(predictions))
+        best_sample = samples[best_idx]
+        best_answer = answers[best_idx]
+        best_prob = float(predictions[best_idx])
+
+        response_id = f"chatcmpl-{uuid.uuid4().hex[:24]}"
+        created = int(time.time())
+
+        content = best_sample + f"\n\nProbability of correctness = {best_prob:.4f}"
+
+        resp = {
+            "id": response_id,
+            "object": "chat.completion",
+            "created": created,
+            "model": data.get("model", model_name),
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {
+                        "role": "assistant",
+                        "content": content,
+                    },
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "total_tokens": 0,
+            },
+            "system_fingerprint": f"best_answer_prob_{best_prob:.4f}",
+        }
+
+        return jsonify(resp)
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"error": {"message": str(e), "type": "server_error"}}), 500
+
+
+def load_model_and_classifier(model_name_arg, classifier_path, device_str):
     """Load model and classifier."""
-    global tokenizer, model, classifier, scaler, qk_config, device
-    
+    global tokenizer, model, classifier, scaler, qk_config, device, model_name
+
     device = torch.device(device_str)
-    
+    model_name = model_name_arg
+
     print(f"Loading classifier from {classifier_path}")
     with open(classifier_path, 'rb') as f:
         scaler, classifier = pickle.load(f)
-    
-    print(f"Loading model {model_name}")
-    tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True)
-    
+
+    print(f"Loading model {model_name_arg}")
+    tokenizer = AutoTokenizer.from_pretrained(model_name_arg, use_fast=True)
+
     model = AutoModelForCausalLM.from_pretrained(
-        model_name,
+        model_name_arg,
         torch_dtype=torch.float16 if device.type == "cuda" else torch.float32,
         device_map="auto",
         low_cpu_mem_usage=True,
     )
     model.eval()
     model.config.use_cache = False
-    
+
     model_config = model.config
     qk_config = get_qk_config(model_config)
-    
+
     print("Model and classifier loaded successfully")
 
 
@@ -260,8 +392,17 @@ def main():
     parser.add_argument("--port", type=int, default=5000, help="Port to run server on")
     parser.add_argument("--host", type=str, default="0.0.0.0", help="Host to bind to")
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument("--skip-special-tokens", type=lambda x: x.lower() in ("true", "1", "yes"),
+                        default=True, help="Strip special tokens from decoded output (default: true)")
+    parser.add_argument("--api-key", type=str, default=None,
+                        help="Require this API key for /v1/ endpoints (Authorization: Bearer <key>). "
+                             "If not set, no authentication is required.")
     args = parser.parse_args()
-    
+
+    global skip_special_tokens, api_key
+    skip_special_tokens = args.skip_special_tokens
+    api_key = args.api_key
+
     # Load model and classifier
     load_model_and_classifier(args.model, args.classifier, args.device)
     

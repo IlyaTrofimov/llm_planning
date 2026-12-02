@@ -207,8 +207,9 @@
         </header>
 
         {% if error %}
-        <div class="error">
-            <strong>Error:</strong> {{ error }}
+        <div class="error" style="font-size: 1.1em; padding: 20px; margin-bottom: 25px;">
+            <strong style="font-size: 1.2em;">⚠ Generation Failed</strong><br><br>
+            {{ error }}
         </div>
         {% endif %}
 
@@ -217,7 +218,7 @@
             <form method="POST" id="problemForm">
                 <div class="form-group">
                     <label for="problem">Problem Statement:</label>
-                    <textarea id="problem" name="problem" rows="4" placeholder="e.g., Find the remainder when 1*2 + 2*3 + ... + 99*100 is divided by 1000." required>{{ problem if problem else 'Find the remainder when the sum 1*2 + 2*3 + 3*4 + ... + 99*100 is divided by 1000.' }}</textarea>
+                    <textarea id="problem" name="problem" rows="4" placeholder="e.g., Find the remainder when 1*2 + 2*3 + ... + 99*100 is divided by 1000." required>{{ problem if problem else 'Find the number of ordered pairs $(a, b)$ of positive integers such that $\\frac{1}{a} + \\frac{1}{b} = \\frac{1}{100}$.' }}</textarea>
                 </div>
                 
                 <div class="form-row">
@@ -286,7 +287,7 @@
     <script>
         document.getElementById('problemForm').addEventListener('submit', function() {
             const button = this.querySelector('button[type="submit"]');
-            button.textContent = 'Generating...';
+            button.textContent = 'Generating... (this may take a minute)';
             button.disabled = true;
         });
     </script>

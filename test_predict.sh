@@ -1,7 +1,7 @@
 #!/bin/bash
 # Test script for predict_correctness.py
 
-cd /workspace/reasoning_docker_final
+cd "$(dirname "$0")"
 
 CUDA_VISIBLE_DEVICES=3 python3 predict_correctness.py \
     --prompt "Find the sum of all positive integers \$n\$ such that \$n^2 - 5n + 6 = 0\$." \

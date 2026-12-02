@@ -1,0 +1,27 @@
+services:
+  server:
+    build: .
+    container_name: llm_planning
+    ports:
+      - "8891:8891"
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - HF_HOME=/models/huggingface
+    volumes:
+      - ./models:/models
+      - ~/.cache/huggingface:/models/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    command: >
+      python server.py
+      --model Qwen/Qwen3-8B
+      --classifier /app/Qwen-Qwen3-8B_all_xgb.pickle
+      --port 8891
+      --host 0.0.0.0
+      --device cuda
+    restart: unless-stopped
