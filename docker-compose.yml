@@ -5,7 +5,7 @@ services:
     ports:
       - "8891:8891"
     environment:
-      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_VISIBLE_DEVICES=6
       - HF_HOME=/models/huggingface
     volumes:
       - ./models:/models
@@ -15,7 +15,7 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              count: 1
+              device_ids: ['6']
               capabilities: [gpu]
     command: >
       python server.py

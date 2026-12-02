@@ -136,9 +136,9 @@ def main():
     model = AutoModelForCausalLM.from_pretrained(
         args.model,
         torch_dtype=torch.float16 if device.type == "cuda" else torch.float32,
-        device_map="auto",
         low_cpu_mem_usage=True,
     )
+    model = model.to(device)
     model.eval()
     model.config.use_cache = False
     

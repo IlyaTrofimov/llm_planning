@@ -1,4 +1,4 @@
-FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+FROM pytorch/pytorch:2.6.0-cuda12.4-cudnn9-runtime
 
 WORKDIR /app
 
@@ -8,6 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies (torch is already in the base image)
+# Pin torchvision to match torch 2.6.0 from the base image; jinja2>=3.1.6 required by transformers chat templates
 RUN pip install --no-cache-dir \
     flask \
     transformers \
@@ -18,7 +19,9 @@ RUN pip install --no-cache-dir \
     math_verify \
     matplotlib \
     seaborn \
-    tqdm
+    tqdm \
+    torchvision==0.21.0 \
+    "jinja2>=3.1.6"
 
 # Copy application code
 COPY . /app

@@ -167,11 +167,11 @@ def compute_features(problem, samples):
         
         with torch.no_grad():
             _ = model(**toks.inputs, use_cache=False)
-        
+
         # Remove hooks
         for hook in hooks:
             hook.remove()
-        
+
         per_spec_scores = derive_qk_scores(
             hook_outputs=OrderedDict((k, v) for k, v in selected_out.items()),
             token_positions=toks,
@@ -373,9 +373,9 @@ def load_model_and_classifier(model_name_arg, classifier_path, device_str):
     model = AutoModelForCausalLM.from_pretrained(
         model_name_arg,
         torch_dtype=torch.float16 if device.type == "cuda" else torch.float32,
-        device_map="auto",
         low_cpu_mem_usage=True,
     )
+    model = model.to(device)
     model.eval()
     model.config.use_cache = False
 
