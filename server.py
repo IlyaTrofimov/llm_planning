@@ -138,7 +138,7 @@ def compute_features(problem, samples):
     features_list = []
     for sample, answer in zip(samples, answers):
         len_feat = np.log(len(sample))
-        freq_feat = answer_counts[answer]
+        freq_feat = answer_counts[answer] / len(samples)
         
         spec = QKSpec(q_alias="last_token", k_alias="problem_last", mode="token")
         

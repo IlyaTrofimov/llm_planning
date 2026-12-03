@@ -202,7 +202,7 @@ def main():
         len_feat = np.log(len(sample))
         
         # Feature 2: frequency
-        freq_feat = answer_counts[answer]
+        freq_feat = answer_counts[answer] / len(samples)
         
         # Features 3+: QK scores (computed inline using the model with hooks)
         spec = QKSpec(q_alias="last_token", k_alias="problem_last", mode="token")

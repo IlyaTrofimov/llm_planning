@@ -243,7 +243,7 @@ class DatasetResults:
             print('adding freq')
             for p in range(self.N_PROBLEMS):
                 for t in range(self.MAX_TRAJ):
-                    X[p * self.MAX_TRAJ + t, f_idx] = self.answer_count[p][t]
+                    X[p * self.MAX_TRAJ + t, f_idx] = self.answer_count[p][t] / self.MAX_TRAJ
             f_idx += 1
 
         for lay_idx in range(self.N_LAYERS):
